@@ -1,5 +1,5 @@
 .venv
 
 # ignore folders
-Geo_regression_code/data
-Geo_regression_code/results
+Geo_regression_code/data/
+Geo_regression_code/results/

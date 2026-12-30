@@ -108,7 +108,7 @@ def get_hopping_data_between_gemeente(names):
     - mask: boolean array, ensures only data is read with number of moves > 0
     """
     # read hoppings from and to lelystad from 2017
-    hop_data = pd.read_csv('data/Verhuizingen - tussen gemeenten deel 1 - Lelystad.csv', delimiter=';')
+    hop_data = pd.read_csv('data/Verhuizingen - tussen gemeenten, deel 1 - Lelystad.csv', delimiter=';')
     hop_data_2017 = hop_data[hop_data['Verslagjaar'] == 2017]
 
     # masking to throw out links without moves
@@ -137,7 +137,7 @@ def get_hoppings_array(hop_data, names, pop_vec, geo_names, order_geo_sites, geo
     - N_bij_list: list, holds number of moves from agenttype b for all links 
     """
     N_sites = len(pop_vec[:,0])
-    N_moves = np.zeros((N_sites, N_sites, 2))
+    N_moves = np.zeros((N_sites, N_sites, 2)) - 1
     site_coords = geo_vec.centroid.get_coordinates().to_numpy()
     r_moves = []
     for site in sorted(names):
@@ -169,8 +169,8 @@ def get_hoppings_array(hop_data, names, pop_vec, geo_names, order_geo_sites, geo
 
                     # protection for invalid data
                     if len(ij_jumps) < 4:
-                        N_aij_list.append(0)
-                        N_bij_list.append(0)
+                        N_aij_list.append(-1)
+                        N_bij_list.append(-1)
 
                     else:
                         # calculate for jumps from i to j for each agent type
@@ -183,8 +183,8 @@ def get_hoppings_array(hop_data, names, pop_vec, geo_names, order_geo_sites, geo
 
                     # protection for invalid data
                     if len(ji_jumps) < 4:
-                        N_aji_list.append(0)
-                        N_bji_list.append(0)
+                        N_aji_list.append(-1)
+                        N_bji_list.append(-1)
 
                     else:
                         # calculate for jumps from i to j for each agent type
@@ -221,8 +221,12 @@ def calc_propensity_array(pop_vec, hops):       # I now use hops ipv vac_rates
     #     H_prop[i, :, 1] = pop_vec[i, 2] * (pop_vec[:, 0] + np.sum(vac_rates, axis=1))
 
     for i in range(N_sites):
-        H_prop[:,i,0] = pop_vec[i,0] + np.sum(hops[i, :, :]) 
-        H_prop[:,i,1] = pop_vec[i,0] + np.sum(hops[i, :, :]) 
+        for j in range(N_sites):
+            n_j0 = pop_vec[j,0] + np.sum(hops[j, :, :][hops[j,:,:] > 0]) - np.sum(hops[j,i,:][hops[j,i,:] > 0])
+            n_ia = pop_vec[i, 1] - np.sum(hops[i, :, 0][hops[j,:,0] > 0]) + max(0, hops[i,j,0])
+            n_ib = pop_vec[i, 2] - np.sum(hops[i, :, 1][hops[j,:,1] > 0]) + max(0, hops[i,j,1])
+            H_prop[i,j,0] = n_ia * n_j0
+            H_prop[i,j,1] = n_ib * n_j0
 
     H_prop[:,:,0] -= np.diag(H_prop[:,:,0].diagonal())
     H_prop[:,:,1] -= np.diag(H_prop[:,:,1].diagonal())
@@ -296,13 +300,13 @@ def get_vacancyrate_agenttypes(data, types, known_rates):
 if __name__ == '__main__':
     # names of gemeentes in hopping data set, except for Lelystad
     names = {'Aa en Hunze', 'Almere', 'Altena', 'Amersfoort', 'Apeldoorn', 'Arnhem', 'Assen', 'Bernheze', 'Best', 'Bodegraven-Reeuwijk', 'Boekel', 
-            'Borger-Odoorn', 'Boxmeer', 'Boxtel', 'Breda', 'Capelle ad IJssel', 'Coevorden', 'Cuijk', 'Culemborg', 'De Wolden', 
-            'Den Haag', 'Den Helder', 'Deventer', 'Ede', 'Eindhoven', 'Emmen', 'Etten-Leur', 'Geldrop-Mierlo', 'Gouda', 'Grave', 'Groningen', 
+            'Borger-Odoorn', 'Boxmeer', 'Boxtel', 'Breda', 'Capelle aan den IJssel', 'Coevorden', 'Cuijk', 'Culemborg', 'De Wolden', 'Den Helder', 
+            'Deventer', 'Ede', 'Eindhoven', 'Emmen', 'Etten-Leur', 'Geldrop-Mierlo', 'Gouda', 'Grave', 'Groningen', 
             'Haaren', 'Haarlemmermeer', 'Hardenberg', 'Helmond', 'Het Hogeland', 'Heusden', 'Hoogeveen', 'Houten', 'Krimpenerwaard', 'Landerd', 'Leeuwarden', 
             'Leiden', 'Leidschendam-Voorburg', 'Maassluis', 'Maastricht', 'Meijerijstad', 'Meppel', 'Midden-Drenthe', 'Midden-Groningen', 'Mill en St. Hubert', 
-            'Nijmegen', 'Nissewaard', 'Noordenveld', 'Nuenen', 'Gerwen en Nederwetten', 'Oosterhout', 'Oirschot', 'Oss', 'Rotterdam', 's-Hertogenbosch', 'Schagen', 'Schiedam', 
-            'Son en Breugel', 'St. Anthonis', 'St. Michielsgestel', 'Tilburg', 'Tynaarlo', 'Uden', 'Utrecht', 'Veldhoven', 'Velsen', 'Venlo', 'Vught', 'Waalre', 'Waalwijk', 
-            'Waddinxveen', 'Westerkwartier', 'Westerveld', 'Zaanstad', 'Zoetermeer', 'Zuidplas'}
+            'Nijmegen', 'Nissewaard', 'Noordenveld', 'Nuenen, Gerwen en Nederwetten', 'Oosterhout', 'Oirschot', 'Oss', 'Rotterdam', "'s-Hertogenbosch", "'s-Gravenhage",
+            'Schagen', 'Schiedam', 'Son en Breugel', 'St. Anthonis', 'St. Michielsgestel', 'Tilburg', 'Tynaarlo', 'Uden', 'Utrecht', 'Veldhoven', 'Velsen', 'Venlo', 
+            'Vught', 'Waalre', 'Waalwijk', 'Waddinxveen', 'Westerkwartier', 'Westerveld', 'Zaanstad', 'Zoetermeer', 'Zuidplas'}
 
     # read csv files
     geo_data = gpd.read_file('data/WijkBuurtkaart_2017_v3.gpkg', layer= 'gemeenten_2017')
@@ -347,3 +351,5 @@ if __name__ == '__main__':
                 prop_array.reshape(len(prop_array[:,0,0]), len(prop_array[0,:,0]) * len(prop_array[0,0,:])), delimiter=',')
     np.savetxt('results/moves_per_distance.csv', nr_moves_r, delimiter=',')
     np.savetxt('results/coordinates_sites.csv', gem_coords, delimiter=',')
+    np.savetxt('results/population_vector.csv', pop_vec, delimiter=',')
+    np.savetxt('results/population_data.csv', pop_data_array, delimiter=',')
